@@ -297,7 +297,7 @@
     return c;
   }
 
-  function reportCard(r, compact) {
+  function reportCard(r, compact, third) {
     const pct = r.planned ? Math.min(100, Math.round((r.done / r.planned) * 100)) : 100;
     return el(`<div class="card report">
       <div class="rp-head"><b>تقرير الأسبوع</b><small>${P.fmtDate(r.start, false)} – ${P.fmtDate(r.end, false)}</small></div>
@@ -307,7 +307,7 @@
         <div><span>التأخير</span><b>${arNum(r.lateDays)}</b><small>${r.lateDays === 1 ? 'يوم' : 'أيام'}</small></div>
       </div>
       <div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="rp-foot">الختمة المتوقعة: <b>${r.finish ? P.fmtDate(r.finish) : '—'}</b>${compact ? '' : ` · محفوظك: ${arNum(r.memorized)} من ${arNum(r.total)} صفحة`}</div>
+      <div class="rp-foot">الختمة المتوقعة: <b>${r.finish ? P.fmtDate(r.finish) : '—'}</b>${compact ? '' : ` · ${third ? 'محفوظها' : 'محفوظك'}: ${arNum(r.memorized)} من ${arNum(r.total)} صفحة`}</div>
     </div>`);
   }
 

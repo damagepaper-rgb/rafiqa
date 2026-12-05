@@ -232,7 +232,7 @@
   }
   async function download(path) {
     const t = await token();
-    const res = await raw(`${BASE}/storage/v1/object/authenticated/recordings/${path}`, { headers: { apikey: KEY, Authorization: 'Bearer ' + t } });
+    const res = await raw(`${BASE}/storage/v1/object/authenticated/recordings/${path}`, { cache: 'no-store', headers: { apikey: KEY, Authorization: 'Bearer ' + t } });
     if (!res.ok) throw new Error(niceError(await readJson(res), res.status));
     return res.blob();
   }

@@ -12,6 +12,10 @@
   const NAMES = Q.names;
   const pageLabel = (p) => (Q.pageSurahs[p] || []).map((s) => NAMES[s]).join(' · ');
   const TYPE = { forgot: ['نسيت الآية', 'forgot'], word: ['خطأ بكلمة', 'word'], hesitate: ['تردّد', 'hes'] };
+  // العدد مع المعدود بالعامية الصحيحة
+  const count = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : arNum(n) + ' ' + (n <= 10 ? few : many);
+  const nPages = (n) => count(n, 'صفحة وحدة', 'صفحتين', 'صفحات', 'صفحة');
+  const nDays = (n) => count(n, 'يوم', 'يومين', 'أيام', 'يوم');
   const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   // ================= بيانات طالبة بالذاكرة =================
@@ -119,10 +123,10 @@
       const where = !sm.onboarded ? 'لسا ما جهّزت خطتها' : sm.nextPage ? `واصلة صفحة ${arNum(sm.nextPage)} · ${pageLabel(sm.nextPage)}` : 'ختمت 🎉';
       box.appendChild(el(`<button class="item st-item" data-sid="${sd.id}">
         <span class="it-main"><span><b>${esc(sd.name)}</b><small>${where}</small>
-          <small>${arNum(sm.done)} صفحة محفوظة${sm.deferred.length ? ` · 🎙 ${arNum(sm.deferred.length)} تسجيل بانتظارك` : ''}${sm.reviewDay ? ' · 📊 تقرير الأسبوع' : ''}</small></span></span>
+          <small>${sm.done ? 'حافظة ' + nPages(sm.done) : 'لسا ما حفظت'}${sm.deferred.length ? ` · 🎙 ${arNum(sm.deferred.length)} تسجيل بانتظارك` : ''}${sm.reviewDay ? ' · 📊 تقرير الأسبوع' : ''}</small></span></span>
         <span class="st-badges">
-          <span class="chip-st ${sm.late.days ? 'late' : 'ok'}">${sm.late.days ? `متأخرة ${arNum(sm.late.days)} يوم` : 'على الخطة'}</span>
-          ${sm.open.length ? `<span class="chip-st mis">${arNum(sm.open.length)} خطأ</span>` : ''}
+          <span class="chip-st ${sm.late.days ? 'late' : 'ok'}">${sm.late.days ? `متأخرة ${nDays(sm.late.days)}` : 'على الخطة'}</span>
+          ${sm.open.length ? `<span class="chip-st mis">${count(sm.open.length, 'خطأ واحد', 'خطأين', 'أخطاء', 'خطأ')}</span>` : ''}
         </span></button>`));
     }
     box.onclick = (e) => { const b = e.target.closest('[data-sid]'); if (b) { current = b.dataset.sid; Screens.go('student'); } };
@@ -134,7 +138,7 @@
     if (!sd) { Screens.go('teacher'); return; }
     const sm = summary(sd);
     $('stName').textContent = sd.name;
-    $('stSub').textContent = sm.nextPage ? `واصلة صفحة ${arNum(sm.nextPage)} · ${arNum(sm.done)} من ${arNum(P.TOTAL)} صفحة` : `${arNum(sm.done)} صفحة`;
+    $('stSub').textContent = sm.nextPage ? `واصلة صفحة ${arNum(sm.nextPage)} · محفوظها ${arNum(sm.done)} من ${arNum(P.TOTAL)}` : nPages(sm.done);
     $('stBack').onclick = () => Screens.go('teacher');
     const body = $('studentBody');
     body.innerHTML = '';
@@ -144,7 +148,7 @@
     // الحالة
     body.appendChild(el(`<div class="card status">
       <div class="st-main">${sm.nextPage ? `حفظها الجاي: صفحة ${arNum(sm.nextPage)} (${pageLabel(sm.nextPage)})` : 'ختمت حفظاً 🎉'}</div>
-      <div class="st-row"><span class="chip-st ${sm.late.days ? 'late' : 'ok'}">${sm.late.days ? `متأخرة ${arNum(sm.late.days)} يوم (${arNum(sm.late.pages)} صفحة)` : 'ماشية على الخطة ✓'}</span>
+      <div class="st-row"><span class="chip-st ${sm.late.days ? 'late' : 'ok'}">${sm.late.days ? `متأخرة ${nDays(sm.late.days)} (${nPages(sm.late.pages)})` : 'ماشية على الخطة ✓'}</span>
       <span class="muted">${sm.report && sm.report.finish ? 'الختمة المتوقعة: ' + P.fmtDate(sm.report.finish, false) : ''}</span></div>
       <small class="muted">آخر نشاط: ${sd.lastSeen ? P.fmtDate(sd.lastSeen.slice(0, 10), false) : '—'}</small>
     </div>`));
@@ -177,7 +181,7 @@
     };
 
     // تقرير الأسبوع
-    if (sm.report) body.appendChild(Screens.reportCard(sm.report, false));
+    if (sm.report) body.appendChild(Screens.reportCard(sm.report, false, true));
 
     // إعادة بانتظارها
     const redo = sd.db.all('redo').filter((r) => !r.done);
@@ -425,7 +429,7 @@
           await put(sd, 'sessions', { kind: 'sard', date: P.today(), juz, pages: pages.length, mistakes: words + forgot, hesitations: hes, items });
           const where = items.sort((a, b) => a.page - b.page).map((m) => { const [s, a] = m.verse.split(':'); return `<li><span class="tag ${TYPE[m.type][1]}">${TYPE[m.type][0]}</span><span>${NAMES[s]} ${arNum(a)}</span><small>صفحة ${arNum(m.page)}</small></li>`; }).join('');
           const box = UI.modal(`<div class="reward sard-report"><h2>تقرير السرد</h2>
-            <p>${juz.map((j) => 'الجزء ' + arNum(j)).join('، ')} · ${arNum(pages.length)} صفحة</p>
+            <p>${juz.map((j) => 'الجزء ' + arNum(j)).join('، ')} · ${nPages(pages.length)}</p>
             <div class="rp-grid"><div><span>أخطاء</span><b>${arNum(words + forgot)}</b></div><div><span>تردد</span><b>${arNum(hes)}</b></div><div><span>نسيان آية</span><b>${arNum(forgot)}</b></div></div>
             ${where ? `<ul class="mis-where">${where}</ul>` : '<p>سرد بدون أخطاء، ما شاء الله 🌿</p>'}
             <button class="primary" id="srOk">تمام</button></div>`);
