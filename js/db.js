@@ -46,8 +46,11 @@
   let fallback = false;
   const LS_KEY = 'rafiqa.lsdb';
   const lsMem = { recordings: new Map() }; // التسجيلات كبيرة على localStorage، تبقى في الذاكرة فقط
-  function lsLoad() { try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch (e) { return {}; } }
-  function lsSave(all) { try { localStorage.setItem(LS_KEY, JSON.stringify(all)); } catch (e) {} }
+  // إذا حتى localStorage محظور (إعدادات المتصفح تمنع حفظ بيانات المواقع) نحفظ بالذاكرة فقط
+  const lsWorks = (() => { try { localStorage.setItem('rafiqa.__t', '1'); localStorage.removeItem('rafiqa.__t'); return true; } catch (e) { return false; } })();
+  let memAll = {};
+  function lsLoad() { if (!lsWorks) return memAll; try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch (e) { return {}; } }
+  function lsSave(all) { if (!lsWorks) { memAll = all; return; } try { localStorage.setItem(LS_KEY, JSON.stringify(all)); } catch (e) {} }
   function lsTx(col, op, arg) {
     if (col === 'recordings') {
       const m = lsMem.recordings;
@@ -106,6 +109,7 @@
       };
       try {
         if (!window.indexedDB || /[?&]noidb\b/.test(location.search)) throw new Error('no IndexedDB');
+        if (/[?&]blocked\b/.test(location.search)) throw new Error('SecurityError (test)');
         window.__boot = 'db-open';
         idb = await withTimeout(open(), 5000, 'IndexedDB open');
         await withTimeout(load(), 5000, 'IndexedDB read');
@@ -120,6 +124,9 @@
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     },
     get fallback() { return fallback; },
+    // المتصفح يمنع أي حفظ: لا IndexedDB ولا localStorage
+    get blocked() { return fallback && (!lsWorks || /security|SecurityError/i.test(DB.fallbackReason || '')); },
+    get lsWorks() { return lsWorks; },
     // قراءة متزامنة
     get(col, id) { return mem[col].get(String(id)) || null; },
     all(col) { return [...mem[col].values()]; },

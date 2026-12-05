@@ -569,6 +569,23 @@
     if (!('serviceWorker' in navigator)) return;
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  // المتصفح يمنع الموقع من حفظ أي بيانات: نشرح الحل خطوة خطوة
+  function storageHelp() {
+    const ua = navigator.userAgent;
+    const browser = /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /MiuiBrowser|XiaoMi/.test(ua) ? 'متصفح شاومي' : /OPR|Opera/.test(ua) ? 'Opera' : /EdgA/.test(ua) ? 'Edge' : /Firefox/.test(ua) ? 'Firefox' : /Chrome/.test(ua) ? 'Chrome' : 'المتصفح';
+    const box = UI.modal(`<div class="reward storage-help"><div class="gift">🔒</div><h2>جوالك مانع التطبيق يحفظ</h2>
+      <p>إعدادات <b>${browser}</b> بتمنع هالموقع يحفظ أي شي على الجوال، فخطتك وحفظك بيروحوا كل ما تسكّري التطبيق، والصوت ما بينزل.</p>
+      <ol>
+        <li>افتحي <b>${browser}</b> نفسه (مش التطبيق).</li>
+        <li>اضغطي الثلاث نقاط <b>⋮</b> ← <b>الإعدادات</b> ← <b>إعدادات الموقع</b>.</li>
+        <li>ادخلي على <b>ملفات تعريف الارتباط</b> أو <b>بيانات الموقع على الجهاز</b> وخلّيها <b>مسموحة</b>.</li>
+        <li>بنفس الصفحة، إذا شفتي <b>damagepaper-rgb.github.io</b> تحت "محظور"، احذفيه من هناك.</li>
+        <li>سكّري التطبيق كلياً وافتحيه من جديد.</li>
+      </ol>
+      <div class="col-actions"><button class="primary" id="shOk">تمام، فهمت</button></div>
+      <small class="muted">${esc(String(DB.fallbackReason || '')).slice(0, 120)}</small></div>`);
+    box.querySelector('#shOk').onclick = UI.closeModal;
+  }
   async function start() {
     await DB.init();
     window.__boot = 'mushaf-init';
@@ -589,7 +606,8 @@
       go(VIEWS[last] ? last : 'today');
     }
     window.__boot = 'ready';
-    if (DB.fallback) UI.toast('ملاحظة: جوالك ما سمح بقاعدة البيانات العادية، فحفظنا بطريقة بديلة. كل شي بيشتغل، بس تسجيلات الأجزاء ما بتضل بعد سكّر التطبيق.', 7000);
+    if (DB.blocked) storageHelp();
+    else if (DB.fallback) UI.toast('ملاحظة: جوالك ما سمح بقاعدة البيانات العادية، فحفظنا بطريقة بديلة. كل شي بيشتغل، بس تسجيلات الأجزاء ما بتضل بعد سكّر التطبيق.', 7000);
     registerSW();
   }
 

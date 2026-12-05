@@ -659,3 +659,7 @@ body.reciting #btnRecite { visibility: hidden; }
 .trend .bars.review .bcol.now i { background: #b8913c; }
 .trend .bcol em { font-style: normal; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
 .trend .bcol span { font-size: 10.5px; color: var(--muted); height: 14px; margin-top: 3px; white-space: nowrap; }
+
+/* ===== شرح حل الحفظ المحظور ===== */
+.storage-help ol { text-align: right; padding-inline-start: 20px; margin: 10px 0 14px; line-height: 1.9; font-size: 14.5px; }
+.storage-help small { display: block; margin-top: 10px; font-size: 11px; direction: ltr; }
