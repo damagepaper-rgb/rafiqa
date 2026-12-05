@@ -12,7 +12,38 @@
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <div class="splash" id="splash">رفيقة الحفظ</div>
+  <div class="splash" id="splash">
+    <div>رفيقة الحفظ</div>
+    <div class="splash-help" id="splashHelp" hidden>
+      <p>التطبيق ما فتح كما يجب.</p>
+      <code id="splashErr"></code>
+      <button id="splashFix">إصلاح التطبيق</button>
+      <small>بيمسح النسخة القديمة المحفوظة ويحمّل الجديدة. حفظك وصوت الأجزاء ما بينمسحوا.</small>
+    </div>
+  </div>
+  <script>
+    // شبكة أمان: إذا صار خطأ أو ما فتح التطبيق، نعرض السبب وزر إصلاح
+    (function () {
+      var errs = [];
+      function show(msg) {
+        var s = document.getElementById('splash');
+        if (!s) return;
+        if (msg) errs.push(String(msg).slice(0, 200));
+        document.getElementById('splashErr').textContent = errs.join('\n');
+        document.getElementById('splashHelp').hidden = false;
+      }
+      window.addEventListener('error', function (e) { show((e.message || 'خطأ') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
+      window.addEventListener('unhandledrejection', function (e) { show(e.reason && (e.reason.message || e.reason.name || e.reason)); });
+      setTimeout(function () { show(errs.length ? '' : 'انتهت مهلة التشغيل'); }, 9000);
+      document.getElementById('splashFix').onclick = function () {
+        this.disabled = true; this.textContent = 'جاري الإصلاح…';
+        var jobs = [];
+        if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+        if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('audio') < 0; }).map(function (k) { return caches.delete(k); })); }));
+        Promise.all(jobs).catch(function () {}).then(function () { location.replace(location.pathname + '?fixed=' + Date.now()); });
+      };
+    })();
+  </script>
 
   <!-- ================= الإعداد أول مرة ================= -->
   <section class="view" id="viewOnboard" hidden>

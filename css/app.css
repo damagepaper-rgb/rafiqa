@@ -22,6 +22,7 @@ body {
   font-family: system-ui, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif;
   display: flex;
   flex-direction: column;
+  height: 100vh;
   height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
@@ -636,3 +637,11 @@ body.reciting #btnRecite { visibility: hidden; }
 .page.missing .lines { visibility: hidden; }
 .nofont { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 20px; }
 .nofont b { font-size: 16px; }
+
+/* شاشة البداية وزر الإصلاح */
+.splash { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; }
+.splash-help { display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 15px; font-weight: 400; color: var(--ink); max-width: 340px; }
+.splash-help p { margin: 0; }
+.splash-help code { direction: ltr; font-size: 11px; color: #9b3b2f; background: #f6e6e2; border-radius: 8px; padding: 6px 8px; white-space: pre-wrap; word-break: break-word; max-width: 100%; }
+.splash-help code:empty { display: none; }
+.splash-help button { border: 0; background: var(--accent); color: #fff; font: inherit; font-weight: 700; font-size: 16px; padding: 12px 22px; border-radius: 14px; }

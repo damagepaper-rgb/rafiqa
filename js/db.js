@@ -34,7 +34,9 @@
         }
       };
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
+      req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+      req.onblocked = () => reject(new Error('IndexedDB blocked: سكّري التطبيق من كل النوافذ وافتحيه مرة ثانية'));
+      setTimeout(() => reject(new Error('IndexedDB timeout')), 6000);
     });
   }
 
