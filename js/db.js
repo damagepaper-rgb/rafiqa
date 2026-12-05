@@ -40,7 +40,43 @@
     });
   }
 
+  const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timeout')), ms))]);
+
+  // ---------- خطة بديلة: إذا IndexedDB معطّل على الجهاز نحفظ في localStorage ----------
+  let fallback = false;
+  const LS_KEY = 'rafiqa.lsdb';
+  const lsMem = { recordings: new Map() }; // التسجيلات كبيرة على localStorage، تبقى في الذاكرة فقط
+  function lsLoad() { try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch (e) { return {}; } }
+  function lsSave(all) { try { localStorage.setItem(LS_KEY, JSON.stringify(all)); } catch (e) {} }
+  function lsTx(col, op, arg) {
+    if (col === 'recordings') {
+      const m = lsMem.recordings;
+      if (op === 'getAll') return [...m.values()];
+      if (op === 'get') return m.get(arg);
+      if (op === 'put') { m.set(arg.id, arg); return; }
+      if (op === 'clear') { m.clear(); return; }
+    }
+    const all = lsLoad();
+    const t = all[col] || {};
+    if (op === 'getAll') return Object.values(t);
+    if (op === 'get') return t[arg];
+    if (op === 'put') { t[arg.id] = arg; all[col] = t; lsSave(all); return; }
+    if (op === 'clear') { delete all[col]; lsSave(all); }
+  }
+
   function tx(col, mode, fn) {
+    if (fallback) {
+      // نحاكي واجهة IndexedDB البسيطة المستخدمة هنا
+      let out;
+      fn({
+        getAll: () => { out = lsTx(col, 'getAll'); },
+        get: (id) => { out = lsTx(col, 'get', id); },
+        put: (row) => { lsTx(col, 'put', row); },
+        clear: () => { lsTx(col, 'clear'); },
+        index: () => ({ getAll: () => { out = lsTx(col, 'getAll').filter((r) => r._dirty === 1); } })
+      });
+      return Promise.resolve(out);
+    }
     return new Promise((resolve, reject) => {
       const t = idb.transaction(col, mode);
       const st = t.objectStore(col);
@@ -48,7 +84,8 @@
       const r = fn(st);
       if (r) r.onsuccess = () => { result = r.result; };
       t.oncomplete = () => resolve(result);
-      t.onerror = () => reject(t.error);
+      t.onerror = () => reject(t.error || new Error('IndexedDB error'));
+      t.onabort = () => reject(t.error || new Error('IndexedDB aborted'));
     });
   }
 
@@ -60,13 +97,29 @@
   const DB = {
     uuid,
     async init() {
-      idb = await open();
-      for (const c of IN_MEMORY) {
-        const rows = await tx(c, 'readonly', (st) => st.getAll());
-        mem[c] = new Map(rows.filter((r) => !r.deleted).map((r) => [r.id, r]));
+      const load = async () => {
+        for (const c of IN_MEMORY) {
+          window.__boot = 'db-read:' + c;
+          const rows = (await tx(c, 'readonly', (st) => st.getAll())) || [];
+          mem[c] = new Map(rows.filter((r) => !r.deleted).map((r) => [r.id, r]));
+        }
+      };
+      try {
+        if (!window.indexedDB || /[?&]noidb\b/.test(location.search)) throw new Error('no IndexedDB');
+        window.__boot = 'db-open';
+        idb = await withTimeout(open(), 5000, 'IndexedDB open');
+        await withTimeout(load(), 5000, 'IndexedDB read');
+      } catch (e) {
+        // قاعدة البيانات لا تستجيب: نكمل بالخطة البديلة حتى يفتح التطبيق
+        console.warn('IndexedDB unavailable, using localStorage', e);
+        DB.fallbackReason = String(e && e.message || e);
+        fallback = true;
+        await load();
       }
+      window.__boot = 'db-ok';
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     },
+    get fallback() { return fallback; },
     // قراءة متزامنة
     get(col, id) { return mem[col].get(String(id)) || null; },
     all(col) { return [...mem[col].values()]; },

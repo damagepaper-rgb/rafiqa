@@ -18,7 +18,7 @@
       <p>التطبيق ما فتح كما يجب.</p>
       <code id="splashErr"></code>
       <button id="splashFix">إصلاح التطبيق</button>
-      <small>بيمسح النسخة القديمة المحفوظة ويحمّل الجديدة. حفظك وصوت الأجزاء ما بينمسحوا.</small>
+      <small>بيمسح النسخة القديمة المحفوظة ويحمّل الجديدة. صوت الأجزاء ما بينمسح، وإعداداتك ممكن تحتاجي تعيديها.</small>
     </div>
   </div>
   <script>
@@ -34,13 +34,17 @@
       }
       window.addEventListener('error', function (e) { show((e.message || 'خطأ') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
       window.addEventListener('unhandledrejection', function (e) { show(e.reason && (e.reason.message || e.reason.name || e.reason)); });
-      setTimeout(function () { show(errs.length ? '' : 'انتهت مهلة التشغيل'); }, 9000);
+      setTimeout(function () { show('انتهت مهلة التشغيل عند: ' + (window.__boot || 'تحميل الملفات') + ' · ' + navigator.userAgent.replace(/.*(Chrome\/[\d.]+|Version\/[\d.]+).*/, '$1')); }, 12000);
       document.getElementById('splashFix').onclick = function () {
         this.disabled = true; this.textContent = 'جاري الإصلاح…';
+        var go = function () { location.replace(location.pathname + '?fixed=' + Date.now()); };
+        setTimeout(go, 3500); // حتى لو علق شي من الخطوات تحت، نعيد التحميل
+        try { localStorage.removeItem('rafiqa.lsdb'); } catch (e) {}
+        try { if (window.indexedDB) indexedDB.deleteDatabase('rafiqa'); } catch (e) {}
         var jobs = [];
         if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
         if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('audio') < 0; }).map(function (k) { return caches.delete(k); })); }));
-        Promise.all(jobs).catch(function () {}).then(function () { location.replace(location.pathname + '?fixed=' + Date.now()); });
+        Promise.all(jobs).catch(function () {}).then(go);
       };
     })();
   </script>

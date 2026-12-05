@@ -541,7 +541,9 @@
   }
   async function start() {
     await DB.init();
+    window.__boot = 'mushaf-init';
     Mushaf.init();
+    window.__boot = 'screens';
     $('tabbar').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
     document.querySelectorAll('.vhead [data-go], .topbar [data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
     $('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') UI.closeModal(); });
@@ -556,6 +558,8 @@
       try { last = localStorage.getItem('rafiqa.view') || 'today'; } catch (e) {}
       go(VIEWS[last] ? last : 'today');
     }
+    window.__boot = 'ready';
+    if (DB.fallback) UI.toast('ملاحظة: جوالك ما سمح بقاعدة البيانات العادية، فحفظنا بطريقة بديلة. كل شي بيشتغل، بس تسجيلات الأجزاء ما بتضل بعد سكّر التطبيق.', 7000);
     registerSW();
   }
 
