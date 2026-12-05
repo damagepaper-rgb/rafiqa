@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>رفيقة الحفظ</title>
+  <meta name="description" content="رفيقة الحفظ: مصحف للحفظ يعمل بدون إنترنت">
+  <meta name="theme-color" content="#f6f1e7">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn" id="btnIndex" aria-label="فهرس السور">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+    </button>
+    <div class="title">
+      <div class="surah-name" id="curSurah">النبأ</div>
+      <div class="page-info"><span id="curPage">٥٨٢</span> · جزء عمّ</div>
+    </div>
+    <div class="brand">رفيقة الحفظ</div>
+  </header>
+
+  <main id="book" class="book" aria-label="المصحف"></main>
+
+  <nav class="bottombar">
+    <button class="nav-btn" id="btnPrev" aria-label="الصفحة السابقة">السابقة ›</button>
+    <span class="hint">اسحب لتقليب الصفحة</span>
+    <button class="nav-btn" id="btnNext" aria-label="الصفحة التالية">‹ التالية</button>
+  </nav>
+
+  <div class="sheet" id="indexSheet" hidden>
+    <div class="sheet-backdrop" data-close></div>
+    <div class="sheet-panel" role="dialog" aria-label="فهرس السور">
+      <div class="sheet-head">
+        <strong>سور جزء عمّ</strong>
+        <button class="icon-btn" data-close aria-label="إغلاق">✕</button>
+      </div>
+      <ul class="surah-list" id="surahList"></ul>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="data/juz30.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

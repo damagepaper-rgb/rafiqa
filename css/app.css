@@ -1,0 +1,199 @@
+:root {
+  --bg: #f6f1e7;          /* ورق دافئ */
+  --paper: #fffdf7;
+  --ink: #1f2a24;
+  --muted: #7a7466;
+  --accent: #2f6b55;      /* أخضر هادئ */
+  --accent-soft: #e3eee8;
+  --frame: #c9b88f;
+  --shadow: 0 1px 3px rgba(60, 50, 30, .12), 0 6px 20px rgba(60, 50, 30, .06);
+  --bar-h: 56px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+button { font: inherit; color: inherit; }
+
+/* ---------- الشريط العلوي ---------- */
+.topbar {
+  height: var(--bar-h);
+  padding: env(safe-area-inset-top) 12px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.title { flex: 1; text-align: center; line-height: 1.25; }
+.surah-name { font-weight: 700; font-size: 17px; }
+.page-info { font-size: 12.5px; color: var(--muted); }
+.brand { font-size: 13px; color: var(--accent); font-weight: 600; width: 72px; text-align: left; }
+.icon-btn {
+  width: 40px; height: 40px;
+  border: 0; border-radius: 12px;
+  background: transparent;
+  display: grid; place-items: center;
+  cursor: pointer;
+}
+.icon-btn:active { background: var(--accent-soft); }
+
+/* ---------- المصحف: صفحات تُقلَّب بالسحب ---------- */
+.book {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  direction: rtl; /* الصفحة التالية على اليسار، كالمصحف الورقي */
+}
+.book::-webkit-scrollbar { display: none; }
+
+.slide {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 6px 12px 12px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.page {
+  --fs: 22px;               /* يُحسب في JS حسب عرض الشاشة */
+  width: 100%;
+  background: var(--paper);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  padding: 14px 12px 8px;
+  margin: auto 0;
+}
+
+.line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: calc(var(--fs) * 1.82);
+  direction: rtl;
+  white-space: nowrap;
+  font-size: var(--fs);
+  line-height: 1;
+}
+.line.centered { justify-content: center; gap: .18em; }
+
+.w { cursor: pointer; border-radius: 4px; }
+
+/* ترويسة السورة */
+.sura-head {
+  height: calc(var(--fs) * 1.82);
+  display: flex; align-items: center; justify-content: center;
+  border: 1.5px solid var(--frame);
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, transparent 0 8px, rgba(201,184,143,.18) 8px calc(100% - 8px), transparent 0);
+  position: relative;
+}
+.sura-head::before, .sura-head::after {
+  content: "";
+  position: absolute; top: 50%;
+  width: 10px; height: 10px;
+  border: 1.5px solid var(--frame);
+  transform: translateY(-50%) rotate(45deg);
+  background: var(--paper);
+}
+.sura-head::before { right: -6px; }
+.sura-head::after  { left: -6px; }
+.sura-head .sn {
+  font-family: "sura_names", serif;
+  font-size: calc(var(--fs) * 1.35);
+  line-height: 1;
+  color: var(--ink);
+}
+.sura-head .sn-fallback { font-size: calc(var(--fs) * .8); font-weight: 700; }
+
+.bsml {
+  height: calc(var(--fs) * 1.82);
+  display: flex; align-items: center; justify-content: center;
+  font-family: "qcf_p1";
+  font-size: var(--fs);
+}
+
+.page-num {
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  padding-top: 6px;
+}
+
+/* ---------- الشريط السفلي ---------- */
+.bottombar {
+  height: var(--bar-h);
+  padding: 0 12px env(safe-area-inset-bottom);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.nav-btn {
+  border: 0;
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 9px 16px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+.nav-btn:disabled { opacity: .35; }
+.hint { font-size: 12px; color: var(--muted); }
+
+/* ---------- فهرس السور ---------- */
+.sheet { position: fixed; inset: 0; z-index: 20; }
+.sheet-backdrop { position: absolute; inset: 0; background: rgba(30, 30, 20, .35); }
+.sheet-panel {
+  position: absolute; inset: auto 0 0 0;
+  max-height: 75dvh;
+  background: var(--paper);
+  border-radius: 18px 18px 0 0;
+  display: flex; flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom);
+  animation: up .2s ease-out;
+}
+@keyframes up { from { transform: translateY(30px); opacity: .6; } }
+.sheet-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; border-bottom: 1px solid #eee6d4;
+}
+.surah-list { list-style: none; margin: 0; padding: 6px 8px 12px; overflow-y: auto; }
+.surah-list button {
+  width: 100%;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 12px;
+  border: 0; border-radius: 10px;
+  background: transparent;
+  font-size: 16px;
+  cursor: pointer;
+  text-align: right;
+}
+.surah-list button:active, .surah-list button.cur { background: var(--accent-soft); }
+.surah-list .num { color: var(--muted); font-size: 13px; }
+
+.toast {
+  position: fixed; bottom: calc(var(--bar-h) + 16px); left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink); color: #fff;
+  padding: 10px 16px; border-radius: 12px; font-size: 14px;
+  z-index: 30; max-width: 90vw; text-align: center;
+}
