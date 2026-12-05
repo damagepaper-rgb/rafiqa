@@ -203,7 +203,7 @@
         } else if (act === 'mis') { await P.reviewMistakesOnPage(+a.dataset.p); await P.check('mis:' + a.dataset.p); }
         else if (act === 'chk') { const st = P.dayState(d); await P.check(a.dataset.id, !st.checks[a.dataset.id]); }
         else if (act === 'prep') await P.addPrep();
-        else if (act === 'rec') { Mushaf.startRecite(+a.dataset.p); return; }
+        else if (act === 'rec') { Mushaf.startRecite(+a.dataset.p, { task: 'rec:' + a.dataset.p }); return; }
         afterTaskChange();
         return;
       }
@@ -383,20 +383,50 @@
   }
 
   // ================= أخطائي =================
+  // بطاقة التحسن: عدد الأخطاء بكل أسبوع (آخر ٦ أسابيع) للحفظ وللمراجعة
+  function trendCard(src) {
+    const today = P.today();
+    const all = DB.all('mistakes');
+    const weeks = [];
+    for (let k = 5; k >= 0; k--) weeks.push({ from: P.addDays(today, -7 * k - 6), to: P.addDays(today, -7 * k) });
+    const srcs = src === 'all' ? ['hifz', 'review'] : [src];
+    const LBL = { hifz: 'الحفظ', review: 'المراجعة' };
+    const count = (s, w) => all.filter((m) => m.date >= w.from && m.date <= w.to && P.mistakeSource(m) === s).length;
+    const data = srcs.map((s) => ({ s, vals: weeks.map((w) => count(s, w)) }));
+    const max = Math.max(1, ...data.flatMap((d) => d.vals));
+    const verdict = (v) => {
+      const now = v[5], prev = v[4];
+      if (!now && !prev) return 'ما في أخطاء آخر أسبوعين 🌿';
+      if (now < prev) return `تحسّن 👏 ${arNum(prev)} ← ${arNum(now)}`;
+      if (now > prev) return `زادت شوي: ${arNum(prev)} ← ${arNum(now)}`;
+      return `ثابتة: ${arNum(now)} بالأسبوع`;
+    };
+    const rows = data.map((d) => `<div class="trend-row"><div class="tr-head"><b>${LBL[d.s]}</b><small>${verdict(d.vals)}</small></div>
+      <div class="bars ${d.s}">${d.vals.map((v, i) => `<div class="bcol${i === 5 ? ' now' : ''}"><em>${arNum(v)}</em><i style="height:${Math.max(4, Math.round((v / max) * 100))}%"></i><span>${i === 5 ? 'هالأسبوع' : i === 4 ? 'الماضي' : ''}</span></div>`).join('')}</div></div>`).join('');
+    return el(`<div class="card trend"><div class="sec-head"><b>هل عم تتحسّني؟</b><small>عدد الأخطاء بكل أسبوع، آخر ٦ أسابيع</small></div>${rows}</div>`);
+  }
   const TYPE = { forgot: ['نسيت الآية', 'forgot'], word: ['خطأ بكلمة', 'word'], hesitate: ['تردّد', 'hes'] };
   function renderMistakes() {
     const body = $('mistakesBody');
     body.innerHTML = '';
-    const open = P.mistakePages(1000);
-    const resolved = DB.all('mistakes').filter((m) => m.resolved).length;
+    const SRC = { all: 'الكل', hifz: 'أخطاء الحفظ', review: 'أخطاء المراجعة' };
+    let src = localStorage.getItem('rafiqa.misSrc') || 'all';
+    if (!SRC[src]) src = 'all';
+    const tabs = el(`<div class="seg tabs mis-tabs">${Object.entries(SRC).map(([k, v]) => `<button data-src="${k}" class="${k === src ? 'on' : ''}">${v}</button>`).join('')}</div>`);
+    tabs.onclick = (e) => { const b = e.target.closest('[data-src]'); if (b) { localStorage.setItem('rafiqa.misSrc', b.dataset.src); renderMistakes(); } };
+    body.appendChild(tabs);
+    body.appendChild(trendCard(src));
+    const match = (m) => src === 'all' || P.mistakeSource(m) === src;
+    const open = P.mistakePages(1000).map((g) => Object.assign({}, g, { items: g.items.filter(match) })).filter((g) => g.items.length);
+    const resolved = DB.all('mistakes').filter((m) => m.resolved && match(m)).length;
     if (!open.length) {
-      body.appendChild(el(`<p class="empty">ما في أخطاء مفتوحة 🌿<br><small>لما تسمّعي لحالك وتعلّمي على آية، بتظهر هون.</small></p>`));
+      body.appendChild(el(`<p class="empty">ما في أخطاء مفتوحة هون 🌿<br><small>لما تسمّعي لحالك وتضغطي على كلمة علّقتي فيها، أو تعلّمي على آية، بتظهر هون.</small></p>`));
     }
     for (const g of open) {
       const items = g.items.sort((a, b) => (P.PRIORITY[b.type] - P.PRIORITY[a.type]) || (a.verse < b.verse ? -1 : 1));
       const card = el(`<div class="card mis-card">
         <div class="mc-head"><button class="it-main" data-open="${g.page}"><b>صفحة ${arNum(g.page)}</b><small>${pageLabel(g.page)}</small></button><button class="pill sm" data-open="${g.page}">افتحي</button></div>
-        <ul>${items.map((m) => { const [s, a] = m.verse.split(':'); return `<li><span class="tag ${TYPE[m.type][1]}">${TYPE[m.type][0]}</span><span>${NAMES[s]} ${arNum(a)}${m.word ? ` · كلمة ${arNum(m.word)}` : ''}</span><small>${m.reviews ? `روجعت ${arNum(m.reviews)}×` : P.fmtDate(m.date, false)}</small><button class="x" data-del="${m.id}" aria-label="حذف">✕</button></li>`; }).join('')}</ul>
+        <ul>${items.map((m) => { const [s, a] = m.verse.split(':'); return `<li><span class="tag ${TYPE[m.type][1]}">${m.via === 'tap' || m.via === 'talqin' ? 'لقّنتها' : TYPE[m.type][0]}</span><span>${NAMES[s]} ${arNum(a)}${m.word ? ` · كلمة ${arNum(m.word)}` : ''}</span><small>${m.reviews ? `روجعت ${arNum(m.reviews)}×` : P.fmtDate(m.date, false)}</small><button class="x" data-del="${m.id}" aria-label="حذف">✕</button></li>`; }).join('')}</ul>
       </div>`);
       body.appendChild(card);
     }

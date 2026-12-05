@@ -124,6 +124,15 @@
 
   // ---------- الأخطاء ----------
   const openMistakes = () => DB.all('mistakes').filter((m) => !m.resolved);
+  // مصدر الخطأ: حفظ جديد (الصفحة لسا ما انحفظت أو انحفظت آخر ٧ أيام) أو مراجعة
+  function sourceOf(page, date = today(), taskId) {
+    if (taskId && /^(new|rec):/.test(taskId)) return 'hifz';      // حفظ جديد وتسميع حفظ الأسبوع
+    if (taskId && /^(rev|fri|mis)/.test(taskId)) return 'review';
+    const m = DB.get('memorized', page);
+    if (!m) return 'hifz';
+    return !m.initial && m.date >= addDays(date, -6) ? 'hifz' : 'review';
+  }
+  const mistakeSource = (m) => m.source || sourceOf(m.page, m.date);
   function mistakePages(limit = 5) {
     const byPage = new Map();
     for (const m of openMistakes()) {
@@ -239,7 +248,7 @@
     FIRST, LAST, TOTAL, DAY_NAMES, arNum, fmtDate, today, addDays, dow, iso, parse, diffDays,
     settings, setSettings, N, pageAt, indexOf, isMemorized, doneCount, memorized, nextIndex,
     isActive, lateness, newPages, tomorrowPages, recentPages, recitePages, fridayReview,
-    mistakePages, openMistakes, reviewMistakesOnPage, PRIORITY,
+    mistakePages, openMistakes, reviewMistakesOnPage, PRIORITY, sourceOf, mistakeSource,
     dayState, tasks, check, addPrep, markMemorized, excuse, rebase, addMakeupDay,
     expectedFinish, weekReport, juzPages, juzProgress, juzOfPage
   };

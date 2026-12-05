@@ -645,3 +645,17 @@ body.reciting #btnRecite { visibility: hidden; }
 .splash-help code { direction: ltr; font-size: 11px; color: #9b3b2f; background: #f6e6e2; border-radius: 8px; padding: 6px 8px; white-space: pre-wrap; word-break: break-word; max-width: 100%; }
 .splash-help code:empty { display: none; }
 .splash-help button { border: 0; background: var(--accent); color: #fff; font: inherit; font-weight: 700; font-size: 16px; padding: 12px 22px; border-radius: 14px; }
+
+/* ===== أخطائي: تبويبات المصدر وبطاقة التحسن ===== */
+.mis-tabs { margin-bottom: 12px; }
+.trend .trend-row + .trend-row { margin-top: 14px; }
+.trend .tr-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.trend .tr-head small { color: var(--muted); }
+.trend .bars { display: flex; align-items: flex-end; gap: 6px; height: 92px; direction: ltr; }
+.trend .bcol { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.trend .bcol i { display: block; width: 100%; max-width: 34px; border-radius: 6px 6px 2px 2px; background: #cfe2d8; }
+.trend .bars.review .bcol i { background: #ecdcb4; }
+.trend .bcol.now i { background: var(--accent); }
+.trend .bars.review .bcol.now i { background: #b8913c; }
+.trend .bcol em { font-style: normal; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.trend .bcol span { font-size: 10.5px; color: var(--muted); height: 14px; margin-top: 3px; white-space: nowrap; }

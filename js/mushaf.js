@@ -284,9 +284,16 @@
   async function toggleTajweed() {
     tajweed = !tajweed;
     store.set('tajweed', tajweed);
-    if (tajweed) await Promise.all([current - 1, current, current + 1].filter((p) => p >= 1 && p <= 604).map((p) => document.fonts.load(`20px "qcf_t${p}"`).catch(() => {})));
+    let bad = '';
+    if (tajweed) {
+      UI.toast('جاري تحميل ألوان التجويد…', 1500);
+      await Promise.all([current - 1, current, current + 1].filter((p) => p >= 1 && p <= 604).map((p) => document.fonts.load(`20px "qcf_t${p}"`).catch((e) => { bad = String(e && e.message || e); })));
+      const face = [...document.fonts].find((f) => f.family.replace(/"/g, '') === 'qcf_t' + current);
+      if (face && face.status !== 'loaded') bad = bad || face.status;
+    }
     applyFonts();
-    UI.toast(tajweed ? 'تلوين التجويد: يعمل' : 'تلوين التجويد: متوقف');
+    if (bad) UI.toast('ما قدرت أحمّل ألوان التجويد لهالصفحة (' + bad + '). تأكدي من الإنترنت وجرّبي مرة ثانية', 5000);
+    else UI.toast(tajweed ? 'تلوين التجويد: يعمل 🎨' : 'تلوين التجويد: متوقف');
   }
 
   // ================= أوضاع الإخفاء =================
@@ -330,12 +337,30 @@
     w.classList.add('rev', 'flash');
     setTimeout(() => w.classList.remove('flash'), 1300);
   }
+  let lastRevealed = null;
   function talqin() {
     const pg = curPageEl();
     if (!pg) return;
-    const sel = pg.classList.contains('rc-hide') ? '.w:not(.end):not(.rev)' : '.w.hid:not(.rev)';
-    const next = pg.querySelector(sel);
-    if (next) reveal(next); else UI.toast('ما في كلمات مخفية باقية بهالصفحة');
+    const rc = pg.classList.contains('rc-hide');
+    const sel = rc ? '.w:not(.end):not(.rev)' : '.w.hid:not(.rev)';
+    let next = null;
+    // نكمل من بعد آخر كلمة انكشفت، مش من أول الصفحة
+    if (lastRevealed && pg.contains(lastRevealed)) {
+      const all = [...pg.querySelectorAll('.w')];
+      const from = all.indexOf(lastRevealed);
+      next = all.slice(from + 1).find((w) => w.matches(sel)) || null;
+    }
+    if (!next) next = pg.querySelector(sel);
+    if (!next) { UI.toast('ما في كلمات مخفية باقية بهالصفحة'); return; }
+    if (rc) reciteReveal(next, 'talqin'); else { reveal(next); lastRevealed = next; }
+  }
+  // كشف كلمة أثناء التسميع + تسجيلها بأخطائي (بدون إزعاج)
+  function reciteReveal(w, via) {
+    reveal(w);
+    lastRevealed = w;
+    addMistake('word', w.dataset.v, +w.dataset.p, via);
+    const n = (recite.revealed = (recite.revealed || 0) + 1);
+    if (n === 1) UI.toast('انكشفت الكلمة وانحفظت بأخطائي. كمّلي 🌿', 2200);
   }
 
   // ================= علامات الأخطاء =================
@@ -403,11 +428,15 @@
   }
   const TYPE_LABEL = { word: 'خطأ بكلمة', hesitate: 'تردّد', forgot: 'نسيت الآية' };
 
-  async function addMistake(type, key, word) {
+  async function addMistake(type, key, word, via) {
     const page = ayahPage[key] || current;
-    await DB.put('mistakes', { page, verse: key, word: word || null, type, date: Plan.today(), reviews: 0, resolved: false });
+    const date = Plan.today();
+    // ما نكرر نفس الكلمة بنفس اليوم
+    if (word && DB.all('mistakes').some((m) => m.verse === key && m.word === word && m.date === date && !m.resolved)) return;
+    const source = Plan.sourceOf(page, date, recite && recite.task);
+    await DB.put('mistakes', { page, verse: key, word: word || null, type, date, source, via: via || 'mark', reviews: 0, resolved: false });
     repaintMarks();
-    UI.toast('انحفظ بقائمة أخطائي: ' + TYPE_LABEL[type]);
+    if (!via) UI.toast('انحفظ بقائمة أخطائي: ' + TYPE_LABEL[type]);
     if (window.Screens) Screens.refreshBadge();
   }
   async function onCardAction(a) {
@@ -439,7 +468,11 @@
       else UI.toast('اختاري كلمة من نفس الآية المظللة');
       return;
     }
-    if (recite && recite.phase !== 'check' && recite.page === current) return; // الصفحة مخفية أثناء التسميع
+    if (recite && recite.phase !== 'check' && recite.page === current) {
+      // أثناء التسميع: الضغط على مكان كلمة يكشفها وتنحفظ بأخطائي
+      if (!w.classList.contains('end') && !w.classList.contains('rev')) reciteReveal(w, 'tap');
+      return;
+    }
     if (w.classList.contains('hid') && !w.classList.contains('rev')) { reveal(w); return; }
     if (recite && recite.phase === 'check') { if (selKey === key) closeCard(); else openMistakeCard(key); return; }
     if (selKey === key) closeCard(); else openTafsir(key);
@@ -634,32 +667,53 @@
   }
   async function downloadJuzAudio(j, onProgress) {
     if (downloading[j]) return;
-    const c = await caches.open(AUDIO_CACHE);
-    const have = new Set((await c.keys()).map((r) => r.url));
     const all = juzAyahs(j);
-    const todo = all.filter(([s, a]) => !have.has(audioUrl(s, a)));
-    const st = downloading[j] = { done: all.length - todo.length, failed: 0 };
-    try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
-    // خطوط صفحات الجزء أيضاً
-    const st0 = Q.juzStart[j - 1], en = j < 30 ? Q.juzStart[j] - 1 : 604;
-    const pages = []; for (let p = st0; p <= en; p++) pages.push(p);
-    prefetchPages(pages);
+    // نعلن البدء فوراً حتى يتغير الزر مباشرة
+    const st = downloading[j] = { done: 0, failed: 0, err: '' };
+    if (onProgress) onProgress();
+    UI.toast(`بدأ تنزيل صوت الجزء ${arNum(j)}… خلّي التطبيق مفتوح`);
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
+    let c, todo;
+    try {
+      c = await caches.open(AUDIO_CACHE);
+      const have = new Set((await c.keys()).map((r) => r.url));
+      todo = all.filter(([s, a]) => !have.has(audioUrl(s, a)));
+      st.done = all.length - todo.length;
+    } catch (e) {
+      delete downloading[j];
+      if (onProgress) onProgress();
+      UI.toast('جوالك ما سمح بحفظ الصوت (' + (e && e.message || e) + ')', 5000);
+      return;
+    }
+    // طلب مع مهلة: على الجوال أحياناً يعلق الطلب للأبد
+    const get = async (url) => {
+      const ctl = window.AbortController ? new AbortController() : null;
+      const to = setTimeout(() => ctl && ctl.abort(), 20000);
+      try { return await fetch(url, { mode: 'cors', signal: ctl ? ctl.signal : undefined }); } finally { clearTimeout(to); }
+    };
     let i = 0, last = 0;
     const worker = async () => {
       while (i < todo.length) {
         const [s, a] = todo[i++];
         let ok = false;
         for (let t = 0; t < 3 && !ok; t++) {
-          try { const res = await fetch(audioUrl(s, a), { mode: 'cors' }); if (res.ok) { await c.put(audioUrl(s, a), res); ok = true; } } catch (e) { await sleep(800); }
+          try {
+            const res = await get(audioUrl(s, a));
+            if (res.ok) { await c.put(audioUrl(s, a), res); ok = true; } else st.err = 'HTTP ' + res.status;
+          } catch (e) { st.err = (e && (e.name === 'QuotaExceededError' ? 'المساحة على الجوال ما بتكفي' : e.message)) || String(e); await sleep(800); }
         }
         if (ok) st.done++; else st.failed++;
         if (onProgress && Date.now() - last > 700) { last = Date.now(); onProgress(); }
       }
     };
-    await Promise.all([worker(), worker(), worker(), worker()]);
+    await Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
     delete downloading[j];
     if (onProgress) onProgress();
-    UI.toast(st.failed ? `فشل تنزيل ${arNum(st.failed)} آية. جرّبي "أكملي التنزيل"` : `صوت الجزء ${arNum(j)} محفوظ للاستخدام بدون إنترنت ✓`);
+    UI.toast(st.failed ? `فشل تنزيل ${arNum(st.failed)} آية (${st.err}). جرّبي "أكملي التنزيل"` : `صوت الجزء ${arNum(j)} محفوظ للاستخدام بدون إنترنت ✓`, 4500);
+    // خطوط صفحات الجزء بعد الصوت حتى ما يتزاحموا
+    const st0 = Q.juzStart[j - 1], en = j < 30 ? Q.juzStart[j] - 1 : 604;
+    const pages = []; for (let p = st0; p <= en; p++) pages.push(p);
+    prefetchPages(pages);
   }
   async function deleteJuzAudio(j) {
     const c = await caches.open(AUDIO_CACHE);
@@ -709,7 +763,7 @@
       bar.innerHTML = `<div class="rb-text"><b>سمّعي صفحة ${arNum(r.page)} غيباً</b><small>الصفحة مخفية. سجّلي تلاوتك وبعدين قارنيها بالمصحف.</small></div>
         <button class="rb-btn rec" data-a="start">● سجّلي</button><button class="rb-x" data-a="cancel" aria-label="إلغاء">✕</button>`;
     } else if (r.phase === 'recording') {
-      bar.innerHTML = `<div class="rb-text"><b class="live">● جاري التسجيل <span id="rbTime">${mmss((Date.now() - r.t0) / 1000)}</span></b><small>اقرئي الصفحة من حفظك. "لقّنّي" بتكشف كلمة إذا علّقتي.</small></div>
+      bar.innerHTML = `<div class="rb-text"><b class="live">● جاري التسجيل <span id="rbTime">${mmss((Date.now() - r.t0) / 1000)}</span></b><small>إذا علّقتي، اضغطي مكان الكلمة لتنكشف، أو "لقّنّي" للكلمة الجاية.</small></div>
         <button class="rb-btn" data-a="stop">⏹ خلّصت</button>`;
     } else {
       bar.innerHTML = `<div class="rb-text"><b>قارني تسجيلك بالمصحف</b><small>اضغطي على أي آية لتسجّلي خطأ أو تردد أو نسيان.</small></div>
