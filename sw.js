@@ -1,14 +1,18 @@
 /* رفيقة الحفظ — يحفظ ملفات التطبيق على الجهاز ليعمل بدون إنترنت */
-const VERSION = 'rafiqa-v1';
+const VERSION = 'rafiqa-v3';
 const FILES = [
-  './', 'index.html', 'css/app.css', 'js/app.js', 'data/juz30.js',
+  './', 'index.html', 'css/app.css', 'js/app.js', 'data/juz30.js', 'data/tafsir.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
-  'fonts/p1.woff2', 'fonts/sura_names.woff2'
+  'fonts/p1.woff2', 'fonts/sura_names.woff2', 'fonts/hafs.woff2'
 ];
-for (let p = 582; p <= 604; p++) FILES.push(`fonts/p${p}.woff2`);
+for (let p = 582; p <= 604; p++) FILES.push(`fonts/p${p}.woff2`, `fonts/t${p}.woff2`);
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(VERSION)
+      .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'no-cache' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -30,7 +34,7 @@ self.addEventListener('fetch', (e) => {
   }
   // باقي الملفات: من الإنترنت إن وُجد (لتصل التحديثات)، وإلا من الذاكرة
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request.url, { cache: 'no-cache' })
       .then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
         return res;

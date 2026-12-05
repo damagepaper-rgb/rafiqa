@@ -17,20 +17,60 @@
       <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
     </button>
     <div class="title">
-      <div class="surah-name" id="curSurah">النبأ</div>
-      <div class="page-info"><span id="curPage">٥٨٢</span> · جزء عمّ</div>
+      <div class="surah-name" id="curSurah">سورة النبأ</div>
+      <div class="page-info">صفحة <span id="curPage">٥٨٢</span> · جزء عمّ</div>
     </div>
-    <div class="brand">رفيقة الحفظ</div>
+    <button class="pill" id="btnTajweed" aria-pressed="false">تجويد</button>
   </header>
 
   <main id="book" class="book" aria-label="المصحف"></main>
 
-  <nav class="bottombar">
-    <button class="nav-btn" id="btnPrev" aria-label="الصفحة السابقة">السابقة ›</button>
-    <span class="hint">اسحب لتقليب الصفحة</span>
-    <button class="nav-btn" id="btnNext" aria-label="الصفحة التالية">‹ التالية</button>
+  <!-- أوضاع الإخفاء -->
+  <div class="modebar" role="toolbar" aria-label="أوضاع الإخفاء">
+    <div class="chips" id="modeChips">
+      <button class="chip" data-mode="none">كامل</button>
+      <button class="chip" data-mode="letter">أول حرف</button>
+      <button class="chip" data-mode="word">أول كلمة</button>
+      <button class="chip" data-mode="fade">تدريجي <b id="fadeStage">١</b></button>
+    </div>
+    <button class="talqin" id="btnTalqin" disabled>لقّنّي</button>
+  </div>
+
+  <!-- شريط المشغّل والتنقل -->
+  <nav class="toolbar">
+    <button class="arrow" id="btnPrev" aria-label="الصفحة السابقة">›</button>
+    <div class="player-strip" id="playerStrip">
+      <button class="play-open" id="btnPlayer">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>
+        <span>التكرار والاستماع</span>
+      </button>
+      <div class="now" id="nowPlaying" hidden>
+        <button class="icon-btn small" id="btnPause" aria-label="إيقاف مؤقت">
+          <svg viewBox="0 0 24 24" width="18" height="18" id="icoPause"><path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/></svg>
+        </button>
+        <button class="now-label" id="nowLabel"></button>
+        <button class="icon-btn small" id="btnStop" aria-label="إيقاف">
+          <svg viewBox="0 0 24 24" width="16" height="16"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </div>
+    <button class="arrow" id="btnNext" aria-label="الصفحة التالية">‹</button>
   </nav>
 
+  <!-- بطاقة التفسير -->
+  <div class="tafsir-card" id="tafsirCard" hidden>
+    <div class="tc-head">
+      <strong id="tcRef"></strong>
+      <button class="icon-btn small" id="tcClose" aria-label="إغلاق">✕</button>
+    </div>
+    <p id="tcText"></p>
+    <div class="tc-actions">
+      <button class="pill" id="tcPlay">▶ استمع</button>
+      <button class="pill" id="tcRepeat">كرّر هذه الآية</button>
+    </div>
+  </div>
+
+  <!-- فهرس السور -->
   <div class="sheet" id="indexSheet" hidden>
     <div class="sheet-backdrop" data-close></div>
     <div class="sheet-panel" role="dialog" aria-label="فهرس السور">
@@ -42,9 +82,66 @@
     </div>
   </div>
 
+  <!-- إعدادات التكرار -->
+  <div class="sheet" id="playerSheet" hidden>
+    <div class="sheet-backdrop" data-close></div>
+    <div class="sheet-panel" role="dialog" aria-label="التكرار">
+      <div class="sheet-head">
+        <strong>التكرار · الحصري مرتّل</strong>
+        <button class="icon-btn" data-close aria-label="إغلاق">✕</button>
+      </div>
+      <div class="form">
+        <label class="row">
+          <span>السورة</span>
+          <select id="pSurah"></select>
+        </label>
+        <div class="row two">
+          <label><span>من الآية</span><select id="pFrom"></select></label>
+          <label><span>إلى الآية</span><select id="pTo"></select></label>
+        </div>
+        <div class="row">
+          <span>تكرار كل آية</span>
+          <div class="stepper" data-key="repAyah"><button data-d="-1">−</button><b></b><button data-d="1">+</button></div>
+        </div>
+        <div class="row">
+          <span>تكرار المقطع كاملاً</span>
+          <div class="stepper" data-key="repRange"><button data-d="-1">−</button><b></b><button data-d="1">+</button></div>
+        </div>
+        <div class="row col">
+          <span>السرعة</span>
+          <div class="seg" id="pSpeed">
+            <button data-v="0.5">٠٫٥</button><button data-v="0.75">٠٫٧٥</button><button data-v="1">١</button><button data-v="1.25">١٫٢٥</button><button data-v="1.5">١٫٥</button>
+          </div>
+        </div>
+        <div class="row col">
+          <span>سكتة بعد كل آية (لتعيد خلف القارئ)</span>
+          <div class="seg" id="pGap">
+            <button data-v="0">بدون</button><button data-v="2">٢ث</button><button data-v="4">٤ث</button><button data-v="7">٧ث</button><button data-v="10">١٠ث</button><button data-v="-1">بطول الآية</button>
+          </div>
+        </div>
+        <button class="primary" id="pStart">▶ ابدأ التكرار</button>
+
+        <div class="audio-box">
+          <div class="ab-head">
+            <strong>صوت الجزء بدون إنترنت</strong>
+            <span id="abStatus">…</span>
+          </div>
+          <div class="bar"><i id="abBar"></i></div>
+          <div class="ab-actions">
+            <button class="pill" id="abDownload">تنزيل صوت الجزء (~٤٠ ميغا)</button>
+            <button class="pill danger" id="abDelete">حذف الصوت</button>
+          </div>
+          <small>بدون تنزيل، الصوت بيشتغل من الإنترنت مباشرة.</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" hidden></div>
+  <audio id="audio" preload="auto"></audio>
 
   <script src="data/juz30.js"></script>
+  <script src="data/tafsir.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
