@@ -266,6 +266,7 @@
     $('btnNext').disabled = p >= LAST;
     try { await loadJuz(juzOfPage(p)); } catch (e) {}
     if (current === p) $('curSurah').textContent = pageSurah[p] ? 'سورة ' + NAMES[pageSurah[p]] : '';
+    if (ext && current === p) extBar();
   }
   function watchScroll() {
     const io = new IntersectionObserver((entries) => {
@@ -303,7 +304,8 @@
     // الإخفاء
     pg.querySelectorAll('.w:not(.end)').forEach((w) => {
       let hide = false;
-      if (mode === 'letter') hide = true;
+      if (ext) hide = false;
+      else if (mode === 'letter') hide = true;
       else if (mode === 'word') hide = w.dataset.p !== '1';
       else if (mode === 'fade') hide = +w.dataset.r < stage;
       w.classList.toggle('hid', hide);
@@ -367,9 +369,9 @@
   let showMarks = false;
   function paintMistakes(pg) {
     pg.querySelectorAll('.mk-word,.mk-hes,.mk-forgot').forEach((w) => w.classList.remove('mk-word', 'mk-hes', 'mk-forgot'));
-    if (!showMarks && !(recite && recite.phase === 'check')) return;
+    if (!showMarks && !ext && !(recite && recite.phase === 'check')) return;
     const p = +pg.dataset.page;
-    for (const m of DB.all('mistakes')) {
+    for (const m of mistakeList()) {
       if (m.page !== p || m.resolved) continue;
       if (m.type === 'word') pg.querySelectorAll(`.w[data-v="${m.verse}"][data-p="${m.word}"]`).forEach((w) => w.classList.add('mk-word'));
       else pg.querySelectorAll(`.w[data-v="${m.verse}"]:not(.end)`).forEach((w) => w.classList.add(m.type === 'forgot' ? 'mk-forgot' : 'mk-hes'));
@@ -409,7 +411,7 @@
     selKey = key;
     markAyah('sel', key);
     const [s, a] = key.split(':');
-    const mine = DB.all('mistakes').filter((m) => m.verse === key && !m.resolved);
+    const mine = mistakeList().filter((m) => m.verse === key && !m.resolved);
     $('tcRef').textContent = `سورة ${NAMES[s]} · الآية ${arNum(a)}`;
     $('tcText').hidden = !mine.length;
     $('tcText').textContent = mine.length ? 'مسجّل: ' + mine.map((m) => TYPE_LABEL[m.type]).join('، ') : '';
@@ -428,8 +430,18 @@
   }
   const TYPE_LABEL = { word: 'خطأ بكلمة', hesitate: 'تردّد', forgot: 'نسيت الآية' };
 
+  // قائمة الأخطاء المعروضة: أخطائي، أو أخطاء الطالبة بوضع المحفّظة
+  const mistakeList = () => (ext ? ext.mistakes : DB.all('mistakes'));
   async function addMistake(type, key, word, via) {
     const page = ayahPage[key] || current;
+    if (ext) {
+      if (word && ext.mistakes.some((m) => m.verse === key && m.word === word && !m.resolved)) return;
+      try { await ext.onMistake({ page, verse: key, word: word || null, type }); }
+      catch (e) { UI.toast('ما انحفظ الخطأ: ' + e.message, 4000); return; }
+      repaintMarks();
+      UI.toast('انسجّل عند الطالبة: ' + TYPE_LABEL[type]);
+      return;
+    }
     const date = Plan.today();
     // ما نكرر نفس الكلمة بنفس اليوم
     if (word && DB.all('mistakes').some((m) => m.verse === key && m.word === word && m.date === date && !m.resolved)) return;
@@ -452,6 +464,10 @@
       $('tcActions').innerHTML = '<button class="pill" data-a="cancelpick">إلغاء</button>';
     } else if (a === 'cancelpick') openMistakeCard(key);
     else if (a === 'hesitate' || a === 'forgot') { await addMistake(a, key); closeCard(); }
+    else if (a === 'clear' && ext) {
+      try { await ext.onClear(key); } catch (e) { UI.toast(e.message); }
+      repaintMarks(); closeCard();
+    }
     else if (a === 'clear') {
       for (const m of DB.all('mistakes').filter((m) => m.verse === key && !m.resolved)) await DB.remove('mistakes', m.id);
       repaintMarks(); closeCard();
@@ -468,6 +484,7 @@
       else UI.toast('اختاري كلمة من نفس الآية المظللة');
       return;
     }
+    if (ext) { if (selKey === key) closeCard(); else openMistakeCard(key); return; }
     if (recite && recite.phase !== 'check' && recite.page === current) {
       // أثناء التسميع: الضغط على مكان كلمة يكشفها وتنحفظ بأخطائي
       if (!w.classList.contains('end') && !w.classList.contains('rev')) reciteReveal(w, 'tap');
@@ -752,6 +769,7 @@
   // ================= سمّعي لحالك =================
   let recite = null; // {page, phase: ready|recording|check, rec, chunks, url, t0, timer}
   function reciteBar() {
+    if (ext) return extBar();
     const bar = $('reciteBar');
     const wasHidden = bar.hidden;
     requestAnimationFrame(() => { if (bar.hidden !== wasHidden || !recite) { fit(); goTo(current, false); } });
@@ -834,6 +852,88 @@
     if (!silent) UI.toast('تم إلغاء التسميع');
   }
 
+  // ================= وضع المحفّظة: تسميع مباشر / سرد / تصحيح تسجيل =================
+  // opts: {title, pages[], mistakes[], grade(bool), audioUrl, onMistake(m), onClear(key), onResult(page,res), onDone(results, ended)}
+  let ext = null;
+  async function startReview(opts) {
+    stopPlayer();
+    await cancelRecite(true);
+    ext = Object.assign({ idx: 0, results: {}, mistakes: [], grade: true }, opts);
+    if (ext.audioUrl) { $('recAudio').src = ext.audioUrl; }
+    document.body.classList.add('reciting');
+    await openPage(ext.pages[0]);
+    extBar();
+    applyMode();
+  }
+  function extBar() {
+    const bar = $('reciteBar');
+    const r = ext;
+    const wasHidden = bar.hidden;
+    bar.hidden = false;
+    if (wasHidden) requestAnimationFrame(() => { fit(); goTo(current, false); });
+    const i = r.pages.indexOf(current);
+    const pos = i >= 0 ? `${arNum(i + 1)}/${arNum(r.pages.length)}` : '';
+    const res = r.results[current];
+    const nMis = r.mistakes.filter((m) => m.page === current && !m.resolved).length;
+    bar.innerHTML = `<div class="rb-text"><b>${UI.esc(r.title)} · صفحة ${arNum(current)} ${pos ? `(${pos})` : ''}</b>
+      <small>${res ? (res === 'mutqin' ? 'متقنة ✓' : 'إعادة ↺') + ' · ' : ''}${nMis ? `${arNum(nMis)} ملاحظة · ` : ''}اضغطي على الآية لتسجّلي خطأ</small></div>
+      ${r.audioUrl ? '<button class="rb-btn ghost" data-x="play" id="xPlay">▶</button>' : ''}
+      ${r.grade ? `<button class="rb-btn ok ${res === 'mutqin' ? 'on' : ''}" data-x="mutqin">متقن</button><button class="rb-btn redo ${res === 'iada' ? 'on' : ''}" data-x="iada">إعادة</button>`
+        : `<button class="rb-btn ghost" data-x="next">التالية ←</button>`}
+      <button class="rb-btn" data-x="done">إنهاء</button>`;
+  }
+  async function extAction(a) {
+    const r = ext; if (!r) return;
+    if (a === 'play') {
+      const ra = $('recAudio');
+      if (ra.paused) { ra.play(); $('xPlay').textContent = '⏸'; ra.onended = () => { const b = $('xPlay'); if (b) b.textContent = '▶'; }; }
+      else { ra.pause(); $('xPlay').textContent = '▶'; }
+      return;
+    }
+    if (a === 'mutqin' || a === 'iada') {
+      r.results[current] = a;
+      try { if (r.onResult) await r.onResult(current, a); } catch (e) { UI.toast(e.message); }
+      const i = r.pages.indexOf(current);
+      if (i >= 0 && i < r.pages.length - 1) goTo(r.pages[i + 1], true);
+      else extBar();
+      return;
+    }
+    if (a === 'next') {
+      const i = r.pages.indexOf(current);
+      if (i >= 0 && i < r.pages.length - 1) goTo(r.pages[i + 1], true); else goTo(current + 1, true);
+      return;
+    }
+    if (a === 'done') endReview(true);
+  }
+  function endReview(byUser) {
+    const r = ext;
+    if (!r) return;
+    ext = null;
+    $('recAudio').pause();
+    document.body.classList.remove('reciting');
+    closeCard();
+    $('reciteBar').hidden = true;
+    requestAnimationFrame(() => { fit(); goTo(current, false); });
+    applyMode();
+    if (r.onDone) r.onDone(r.results, byUser);
+  }
+  // كلمات آية (للاختبار "أكملي من قوله تعالى")
+  async function ayahWords(key) {
+    const [s, a] = key.split(':').map(Number);
+    const p = await pageOfAyah(s, a);
+    const lines = await pageLines(p);
+    const words = [];
+    for (const ln of lines) if (ln.w) for (const w of ln.w) if (w[1] === s && w[2] === a) words.push(w);
+    return { page: p, words };
+  }
+  // آيات صفحة (للاختيار العشوائي)
+  async function pageAyahs(p) {
+    const lines = await pageLines(p);
+    const keys = [];
+    for (const ln of lines) if (ln.w) for (const w of ln.w) { const k = w[1] + ':' + w[2]; if (!keys.includes(k)) keys.push(k); }
+    return keys;
+  }
+
   // ================= فتح المصحف من الشاشات الأخرى =================
   async function openPage(p, opts = {}) {
     if (opts.marks !== undefined) showMarks = opts.marks;
@@ -885,7 +985,10 @@
     $('btnPause').addEventListener('click', togglePause);
     $('btnStop').addEventListener('click', stopPlayer);
     $('btnRecite').addEventListener('click', () => startRecite(current));
-    $('reciteBar').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) reciteAction(b.dataset.a); });
+    $('reciteBar').addEventListener('click', (e) => {
+      const x = e.target.closest('[data-x]'); if (x) { extAction(x.dataset.x); return; }
+      const b = e.target.closest('[data-a]'); if (b) reciteAction(b.dataset.a);
+    });
     $('tcClose').addEventListener('click', closeCard);
     $('tcActions').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) onCardAction(b.dataset.a); });
     $('sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) UI.closeSheet(); });
@@ -897,6 +1000,7 @@
   window.Mushaf = {
     init, onShow, onHide, openPage, startRecite, cancelRecite, prefetchPages, loadJuz,
     juzAyahs, juzAudioCount, downloadJuzAudio, deleteJuzAudio, renderAudioBox, juzOfPage,
-    get current() { return current; }, get reciting() { return !!recite; }
+    startReview, endReview, ayahWords, pageAyahs, repaintMarks,
+    get current() { return current; }, get reciting() { return !!recite; }, get reviewing() { return !!ext; }
   };
 })();

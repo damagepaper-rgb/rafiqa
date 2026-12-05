@@ -14,9 +14,9 @@
   'use strict';
 
   const DB_NAME = 'rafiqa';
-  const DB_VER = 1;
-  const COLLECTIONS = ['settings', 'memorized', 'days', 'mistakes', 'dedications', 'recordings'];
-  const IN_MEMORY = ['settings', 'memorized', 'days', 'mistakes', 'dedications']; // recordings تبقى على القرص فقط
+  const DB_VER = 2;
+  const COLLECTIONS = ['settings', 'memorized', 'days', 'mistakes', 'dedications', 'recordings', 'sessions', 'redo', 'texcuse', 'tsettings', 'deferred'];
+  const IN_MEMORY = ['settings', 'memorized', 'days', 'mistakes', 'dedications', 'sessions', 'redo', 'texcuse', 'tsettings', 'deferred']; // recordings تبقى على القرص فقط
 
   let idb = null;
   const mem = {};
@@ -135,8 +135,31 @@
       const row = Object.assign({}, obj, { id: String(obj.id || uuid()), updated_at: new Date().toISOString(), deleted: false, _dirty: 1 });
       if (mem[col]) mem[col].set(row.id, row);
       await tx(col, 'readwrite', (st) => st.put(row));
+      if (DB.onWrite) DB.onWrite(col);
       return row;
     },
+    // سجل جاي من السيرفر: نحفظه كما هو بدون ما نعلّمه للرفع
+    async applyRemote(col, row) {
+      if (!COLLECTIONS.includes(col) || col === 'recordings') return false;
+      const cur = mem[col] ? (mem[col].get(String(row.id)) || null) : null;
+      const local = cur || (mem[col] ? null : await tx(col, 'readonly', (st) => st.get(String(row.id))));
+      // إذا عنا نسخة محلية أحدث ما بنلمسها
+      if (local && local.updated_at && row.updated_at && local.updated_at >= row.updated_at) return false;
+      // نسخة محلية مش مرفوعة ومحذوفة؟ الأحدث بيربح (فوق)
+      const r = Object.assign({}, row, { id: String(row.id), _dirty: 0 });
+      if (mem[col]) { if (r.deleted) mem[col].delete(r.id); else mem[col].set(r.id, r); }
+      await tx(col, 'readwrite', (st) => st.put(r));
+      return true;
+    },
+    // بعد الرفع: نصفّر علامة الرفع بس إذا السجل ما تغيّر خلال الرفع
+    async markCleanIf(col, id, updated_at) {
+      const r = await tx(col, 'readonly', (st) => st.get(String(id)));
+      if (!r || r.updated_at !== updated_at) return;
+      r._dirty = 0;
+      await tx(col, 'readwrite', (st) => st.put(r));
+      if (mem[col] && mem[col].has(String(id))) mem[col].get(String(id))._dirty = 0;
+    },
+    COLLECTIONS,
     async patch(col, id, fields) {
       const cur = col in mem ? DB.get(col, id) : await DB.getAsync(col, id);
       return DB.put(col, Object.assign({}, cur || { id }, fields));
@@ -149,6 +172,7 @@
       if (col === 'recordings') delete row.blob;
       if (mem[col]) mem[col].delete(String(id));
       await tx(col, 'readwrite', (st) => st.put(row));
+      if (DB.onWrite) DB.onWrite(col);
     },
     // للمجموعات غير المحمّلة في الذاكرة (التسجيلات)
     async getAsync(col, id) {

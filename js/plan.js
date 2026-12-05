@@ -31,7 +31,22 @@
 
   // ---------- الإعدادات ----------
   const DEFAULTS = { pagesPerDay: 3, reciteDays: [0, 4], reviewDay: 5, reward: '', excused: [], extra: [] };
-  function settings() { return Object.assign({}, DEFAULTS, DB.get('settings', 'main') || {}); }
+  const ownSettings = () => Object.assign({}, DEFAULTS, DB.get('settings', 'main') || {});
+  // الإعدادات الفعلية = إعداداتها + اللي حددته المحفّظة (أيام التسميع، اعتذار المحفّظة)
+  function settings() {
+    const s = ownSettings();
+    const ts = DB.get('tsettings', 'main');
+    if (ts && ts.reciteMode === 'daily') s.reciteDays = [0, 1, 2, 3, 4, 5, 6].filter((d) => d !== s.reviewDay);
+    else if (ts && ts.reciteMode === 'days' && Array.isArray(ts.days)) s.reciteDays = ts.days;
+    else if (ts && ts.reciteMode === 'free') s.reciteDays = [];
+    const tex = DB.all('texcuse').map((r) => r.date).filter(Boolean);
+    if (tex.length) s.excused = [...new Set([...s.excused, ...tex])];
+    s.teacherDays = !!(ts && ts.reciteMode);
+    return s;
+  }
+  const teacherExcused = (date) => DB.all('texcuse').some((r) => r.date === date);
+  // صفحات رجّعتها المحفّظة "إعادة" ولسا ما انحفظت من جديد
+  const redoPages = () => DB.all('redo').filter((r) => !r.done);
   const N = () => Math.max(1, settings().pagesPerDay | 0);
 
   // ---------- الترتيب ----------
@@ -158,6 +173,7 @@
     const st = dayState(date);
     const list = [];
     const excused = s.excused.includes(date);
+    for (const r of redoPages()) list.push({ id: 'redo:' + r.id, kind: 'redo', page: r.page, redo: r, done: false });
     for (const e of mistakePages()) list.push({ id: 'mis:' + e.page, kind: 'mistake', page: e.page, info: e, done: !!st.checks['mis:' + e.page] });
     for (const p of newPages(date)) list.push({ id: 'new:' + p, kind: 'new', page: p, done: isMemorized(p) });
     for (const p of recitePages(date)) list.push({ id: 'rec:' + p, kind: 'recite', page: p, done: !!st.checks['rec:' + p] });
@@ -184,9 +200,13 @@
   }
 
   // ---------- الاعتذار وتعديل الخطة ----------
-  async function setSettings(fields) { return DB.put('settings', Object.assign({ id: 'main' }, settings(), fields)); }
+  async function setSettings(fields) {
+    const own = Object.assign({ id: 'main' }, ownSettings(), fields);
+    delete own.teacherDays;
+    return DB.put('settings', own);
+  }
   async function excuse(date = today(), on = true) {
-    const s = settings();
+    const s = ownSettings();
     const set = new Set(s.excused);
     if (on) set.add(date); else set.delete(date);
     return setSettings({ excused: [...set] });
@@ -249,6 +269,7 @@
     settings, setSettings, N, pageAt, indexOf, isMemorized, doneCount, memorized, nextIndex,
     isActive, lateness, newPages, tomorrowPages, recentPages, recitePages, fridayReview,
     mistakePages, openMistakes, reviewMistakesOnPage, PRIORITY, sourceOf, mistakeSource,
+    ownSettings, teacherExcused, redoPages, memorizedOn,
     dayState, tasks, check, addPrep, markMemorized, excuse, rebase, addMakeupDay,
     expectedFinish, weekReport, juzPages, juzProgress, juzOfPage
   };

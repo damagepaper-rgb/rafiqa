@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/app.css?v=8">
+  <link rel="stylesheet" href="css/app.css?v=9">
 </head>
 <body>
   <div class="splash" id="splash">
@@ -59,6 +59,10 @@
       </div>
       <div class="card form" id="onboardForm"></div>
       <button class="primary wide" id="obSave">ابدئي على بركة الله</button>
+      <div class="ob-links">
+        <button class="link" id="obLogin">عندي حساب؟ سجّلي دخول</button>
+        <button class="link" id="obTeacher">أنا محفّظة</button>
+      </div>
     </div>
   </section>
 
@@ -152,6 +156,35 @@
     <div class="scroll pad" id="settingsBody"></div>
   </section>
 
+  <!-- ================= الحساب (دخول / تسجيل) ================= -->
+  <section class="view" id="viewAuth" hidden>
+    <header class="vhead">
+      <div><div class="vtitle">حسابي</div><div class="vsub">للربط مع المحفّظة والمزامنة</div></div>
+      <button class="icon-btn" id="authBack" aria-label="رجوع">✕</button>
+    </header>
+    <div class="scroll pad" id="authBody"></div>
+  </section>
+
+  <!-- ================= المحفّظة: طالباتي ================= -->
+  <section class="view" id="viewTeacher" hidden>
+    <header class="vhead">
+      <div><div class="vtitle">طالباتي</div><div class="vsub" id="teacherSub"></div></div>
+      <button class="icon-btn" id="tMushaf" aria-label="المصحف">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+    </header>
+    <div class="scroll pad" id="teacherBody"></div>
+  </section>
+
+  <!-- ================= المحفّظة: صفحة طالبة ================= -->
+  <section class="view" id="viewStudent" hidden>
+    <header class="vhead">
+      <div><div class="vtitle" id="stName"></div><div class="vsub" id="stSub"></div></div>
+      <button class="icon-btn" id="stBack" aria-label="رجوع">✕</button>
+    </header>
+    <div class="scroll pad" id="studentBody"></div>
+  </section>
+
   <!-- شريط التنقل -->
   <nav class="tabbar" id="tabbar" hidden>
     <button data-go="today"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>اليوم</span></button>
@@ -190,10 +223,13 @@
   <audio id="audio" preload="auto"></audio>
   <audio id="recAudio" preload="auto"></audio>
 
-  <script src="data/index.js?v=8"></script>
-  <script src="js/db.js?v=8"></script>
-  <script src="js/plan.js?v=8"></script>
-  <script src="js/mushaf.js?v=8"></script>
-  <script src="js/screens.js?v=8"></script>
+  <script src="data/index.js?v=9"></script>
+  <script src="js/db.js?v=9"></script>
+  <script src="js/plan.js?v=9"></script>
+  <script src="js/mushaf.js?v=9"></script>
+  <script src="js/cloud.js?v=9"></script>
+  <script src="js/teacher.js?v=9"></script>
+  <script src="js/account.js?v=9"></script>
+  <script src="js/screens.js?v=9"></script>
 </body>
 </html>

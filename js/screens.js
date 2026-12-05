@@ -13,24 +13,39 @@
   const pagesRange = (ps) => ps.length > 1 ? `${arNum(ps[0])}–${arNum(ps[ps.length - 1])}` : arNum(ps[0]);
 
   // ================= التنقل بين الشاشات =================
-  const VIEWS = { onboard: 'viewOnboard', today: 'viewToday', mushaf: 'viewMushaf', mistakes: 'viewMistakes', progress: 'viewProgress', settings: 'viewSettings' };
+  const VIEWS = { onboard: 'viewOnboard', today: 'viewToday', mushaf: 'viewMushaf', mistakes: 'viewMistakes', progress: 'viewProgress', settings: 'viewSettings',
+    auth: 'viewAuth', teacher: 'viewTeacher', student: 'viewStudent' };
+  const STUDENT_VIEWS = ['today', 'mistakes', 'progress', 'settings'];
+  const NO_TABBAR = ['onboard', 'mushaf', 'settings', 'auth', 'teacher', 'student'];
   let view = null;
   function go(name, silent) {
+    // المحفّظة إلها شاشاتها
+    if (Cloud.role === 'teacher' && (STUDENT_VIEWS.includes(name) || name === 'onboard')) name = 'teacher';
     if (view === 'mushaf' && name !== 'mushaf') {
       if (Mushaf.reciting) Mushaf.cancelRecite(true);
+      if (Mushaf.reviewing) Mushaf.endReview(false);
       Mushaf.onHide();
     }
     for (const [k, id] of Object.entries(VIEWS)) $(id).hidden = k !== name;
-    $('tabbar').hidden = name === 'onboard' || name === 'mushaf' || name === 'settings';
+    $('tabbar').hidden = NO_TABBAR.includes(name);
     $('tabbar').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.go === name));
     view = name;
-    if (name !== 'onboard' && name !== 'settings') try { localStorage.setItem('rafiqa.view', name); } catch (e) {}
+    if (!['onboard', 'settings', 'auth', 'student'].includes(name)) try { localStorage.setItem('rafiqa.view', name); } catch (e) {}
     if (name === 'mushaf') { if (!silent) Mushaf.onShow(); }
     else if (name === 'today') renderToday();
     else if (name === 'mistakes') renderMistakes();
     else if (name === 'progress') renderProgress();
     else if (name === 'settings') renderSettings();
+    else if (name === 'onboard') renderOnboard();
+    else if (name === 'auth') Account.renderAuth();
+    else if (name === 'teacher') Teacher.renderList();
+    else if (name === 'student') Teacher.renderStudent();
     refreshBadge();
+  }
+  // إعادة رسم الشاشة الحالية (بعد مزامنة جابت بيانات جديدة)
+  function refresh() {
+    if (['today', 'mistakes', 'progress'].includes(view)) go(view);
+    else refreshBadge();
   }
   function refreshBadge() {
     const n = P.openMistakes().length;
@@ -148,6 +163,17 @@
       return r;
     };
 
+    const redo = T.list.filter((t) => t.kind === 'redo');
+    if (redo.length) {
+      const box = sec('إعادة من محفّظتك ↺', 'رجّعي حفظها، وبعدين علّمي عليها');
+      for (const t of redo) {
+        const r = row(t, `صفحة ${arNum(t.page)}`, `${pageLabel(t.page)} · ${t.redo.date ? P.fmtDate(t.redo.date, false) : ''}`,
+          `<button class="pill sm" data-act="redo" data-id="${t.redo.id}">حفظتها من جديد ✓</button>`);
+        r.querySelector('.it-main').dataset.marks = '1';
+        box.appendChild(r);
+      }
+    }
+    if (Account.deferredEnabled()) body.appendChild(Account.deferredCard([...T.list.filter((t) => t.kind === 'recite' || t.kind === 'new').map((t) => t.page)]));
     const mis = T.list.filter((t) => t.kind === 'mistake');
     if (mis.length) {
       const box = sec('أخطائي القديمة أولاً', 'راجعيها قبل أي شي');
@@ -203,6 +229,7 @@
         } else if (act === 'mis') { await P.reviewMistakesOnPage(+a.dataset.p); await P.check('mis:' + a.dataset.p); }
         else if (act === 'chk') { const st = P.dayState(d); await P.check(a.dataset.id, !st.checks[a.dataset.id]); }
         else if (act === 'prep') await P.addPrep();
+        else if (act === 'redo') { const r = DB.get('redo', a.dataset.id); if (r) { await DB.put('redo', Object.assign({}, r, { done: true, doneDate: d })); UI.toast('بارك الله فيكِ ✓'); } }
         else if (act === 'rec') { Mushaf.startRecite(+a.dataset.p, { task: 'rec:' + a.dataset.p }); return; }
         afterTaskChange();
         return;
@@ -426,7 +453,7 @@
       const items = g.items.sort((a, b) => (P.PRIORITY[b.type] - P.PRIORITY[a.type]) || (a.verse < b.verse ? -1 : 1));
       const card = el(`<div class="card mis-card">
         <div class="mc-head"><button class="it-main" data-open="${g.page}"><b>صفحة ${arNum(g.page)}</b><small>${pageLabel(g.page)}</small></button><button class="pill sm" data-open="${g.page}">افتحي</button></div>
-        <ul>${items.map((m) => { const [s, a] = m.verse.split(':'); return `<li><span class="tag ${TYPE[m.type][1]}">${m.via === 'tap' || m.via === 'talqin' ? 'لقّنتها' : TYPE[m.type][0]}</span><span>${NAMES[s]} ${arNum(a)}${m.word ? ` · كلمة ${arNum(m.word)}` : ''}</span><small>${m.reviews ? `روجعت ${arNum(m.reviews)}×` : P.fmtDate(m.date, false)}</small><button class="x" data-del="${m.id}" aria-label="حذف">✕</button></li>`; }).join('')}</ul>
+        <ul>${items.map((m) => { const [s, a] = m.verse.split(':'); return `<li><span class="tag ${TYPE[m.type][1]}">${m.via === 'tap' || m.via === 'talqin' ? 'لقّنتها' : TYPE[m.type][0]}</span>${m.via === 'teacher' ? '<span class="tag by-t">المحفّظة</span>' : ''}<span>${NAMES[s]} ${arNum(a)}${m.word ? ` · كلمة ${arNum(m.word)}` : ''}</span><small>${m.reviews ? `روجعت ${arNum(m.reviews)}×` : P.fmtDate(m.date, false)}</small><button class="x" data-del="${m.id}" aria-label="حذف">✕</button></li>`; }).join('')}</ul>
       </div>`);
       body.appendChild(card);
     }
@@ -460,6 +487,8 @@
     grid.onclick = (e) => { const b = e.target.closest('[data-j]'); if (b) openJuz(+b.dataset.j); };
     body.appendChild(map);
     body.appendChild(reportCard(r, false));
+    const sc = Account.sessionsCard();
+    if (sc) body.appendChild(sc);
     const deds = DB.all('dedications').filter((d) => d.to).sort((a, b) => b.juz - a.juz);
     if (deds.length) {
       body.appendChild(el(`<div class="card"><div class="sec-head"><b>إهداءاتي</b></div><ul class="ded-list">${deds.map((d) => `<li><button data-j="${d.juz}"><span>الجزء ${arNum(d.juz)} ← ${esc(d.to)}</span><small>${d.recordingId ? 'مسجّل ♥' : d.completed ? 'بانتظار التسجيل' : 'قيد الحفظ'}</small></button></li>`).join('')}</ul></div>`));
@@ -504,10 +533,12 @@
   function renderSettings() {
     const body = $('settingsBody');
     body.innerHTML = '';
-    const s = P.settings();
+    body.appendChild(Account.accountCard());
+    const s = P.ownSettings();
     const form = settingsForm(s, false);
     const card = el('<div class="card"></div>');
     card.appendChild(form);
+    if (P.settings().teacherDays) card.insertBefore(el('<p class="note">📌 أيام التسميع حالياً بتحددها محفّظتك.</p>'), form);
     const save = el('<button class="primary wide">حفظ التعديلات</button>');
     save.onclick = async () => {
       const v = form.values();
@@ -597,13 +628,20 @@
     // تحديث شغل اليوم عند الرجوع للتطبيق بيوم جديد
     document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'today') renderToday(); });
 
+    // الحساب والمزامنة
+    Cloud.init();
+    Cloud.on((w) => { if (w === 'data') refresh(); });
+    $('obLogin').onclick = () => Account.openAuth({ mode: 'login', back: 'onboard' });
+    $('obTeacher').onclick = () => Account.openAuth({ mode: 'signup', role: 'teacher', back: 'onboard' });
+
     const s = DB.get('settings', 'main');
     $('splash').remove();
-    if (!s || !s.onboarded) { renderOnboard(); go('onboard'); }
+    if (Cloud.role === 'teacher') go('teacher');
+    else if (!s || !s.onboarded) { go('onboard'); }
     else {
       let last = 'today';
       try { last = localStorage.getItem('rafiqa.view') || 'today'; } catch (e) {}
-      go(VIEWS[last] ? last : 'today');
+      go(['today', 'mushaf', 'mistakes', 'progress'].includes(last) ? last : 'today');
     }
     window.__boot = 'ready';
     if (DB.blocked) storageHelp();
@@ -611,6 +649,6 @@
     registerSW();
   }
 
-  window.Screens = { go, refreshBadge, afterTaskChange };
+  window.Screens = { go, refresh, refreshBadge, afterTaskChange, reportCard, get view() { return view; } };
   start();
 })();

@@ -1,11 +1,11 @@
 /* رفيقة الحفظ — يحفظ ملفات التطبيق على الجهاز ليعمل بدون إنترنت */
-const VERSION = 'rafiqa-v8';          // ملفات التطبيق (تتجدد مع كل تحديث)
+const VERSION = 'rafiqa-v9';          // ملفات التطبيق (تتجدد مع كل تحديث)
 const DATA = 'rafiqa-data-v1';        // نصوص صفحات المصحف والتفسير (ثابتة)
 const FONTS = 'rafiqa-fonts';         // خطوط الصفحات (تُحفظ عند أول فتح لكل صفحة)
 
 const APP_FILES = [
   './', 'index.html', 'css/app.css',
-  'js/db.js', 'js/plan.js', 'js/mushaf.js', 'js/screens.js', 'data/index.js',
+  'js/db.js', 'js/plan.js', 'js/mushaf.js', 'js/cloud.js', 'js/teacher.js', 'js/account.js', 'js/screens.js', 'data/index.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
 const DATA_FILES = [];
