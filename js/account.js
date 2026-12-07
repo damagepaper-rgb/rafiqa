@@ -30,7 +30,7 @@
     const draw = () => {
       box.querySelectorAll('#aMode button').forEach((b) => b.classList.toggle('on', b.dataset.m === o.mode));
       box.querySelectorAll('#aRole button').forEach((b) => b.classList.toggle('on', b.dataset.r === o.role));
-      box.querySelector('#aRoleRow').hidden = o.mode !== 'signup';
+      box.querySelector('#aRoleRow').hidden = true; // الدور بيتحدد من الرابط (المحفّظة إلها رابط خاص)
       box.querySelector('#aNameRow').hidden = o.mode !== 'signup';
       box.querySelector('#aGo').textContent = o.mode === 'signup' ? (o.role === 'teacher' ? 'إنشاء حساب محفّظة' : 'إنشاء حساب') : 'دخول';
       box.querySelector('#aPass').autocomplete = o.mode === 'signup' ? 'new-password' : 'current-password';

@@ -633,11 +633,14 @@
     Cloud.init();
     Cloud.on((w) => { if (w === 'data') refresh(); });
     $('obLogin').onclick = () => Account.openAuth({ mode: 'login', back: 'onboard' });
-    $('obTeacher').onclick = () => Account.openAuth({ mode: 'signup', role: 'teacher', back: 'onboard' });
 
     const s = DB.get('settings', 'main');
     $('splash').remove();
+    // رابط المحفّظة الخاص: ‎?m=teacher‎ بيفتح إنشاء حساب محفّظة
+    let tLink = false;
+    try { tLink = new URLSearchParams(location.search).get('m') === 'teacher'; if (tLink) history.replaceState(null, '', location.pathname); } catch (e) {}
     if (Cloud.role === 'teacher') go('teacher');
+    else if (tLink && !Cloud.session) Account.openAuth({ mode: 'signup', role: 'teacher', back: 'onboard' });
     else if (!s || !s.onboarded) { go('onboard'); }
     else {
       let last = 'today';
