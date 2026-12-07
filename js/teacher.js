@@ -104,6 +104,7 @@
     list.querySelector('#tRefresh').onclick = () => renderList();
     const acc = el(`<div class="card"><div class="row"><span>${esc(pr ? pr.name : '')}</span><button class="pill sm danger" id="tOut">خروج</button></div></div>`);
     body.appendChild(acc);
+    body.appendChild(el('<a class="card guide-link" href="guide.html#teacher">📘 طريقة استخدام التطبيق</a>'));
     let armed = false;
     acc.querySelector('#tOut').onclick = async (e) => {
       if (!armed) { armed = true; e.target.textContent = 'متأكدة؟'; setTimeout(() => { armed = false; e.target.textContent = 'خروج'; }, 4000); return; }

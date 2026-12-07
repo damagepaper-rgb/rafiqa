@@ -534,6 +534,7 @@
     const body = $('settingsBody');
     body.innerHTML = '';
     body.appendChild(Account.accountCard());
+    body.appendChild(el('<a class="card guide-link" href="guide.html">📘 طريقة استخدام التطبيق</a>'));
     const s = P.ownSettings();
     const form = settingsForm(s, false);
     const card = el('<div class="card"></div>');

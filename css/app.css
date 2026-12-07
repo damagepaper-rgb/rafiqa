@@ -716,3 +716,5 @@ body.reciting #btnRecite { visibility: hidden; }
 .mis-where { list-style: none; padding: 0; margin: 10px 0; max-height: 40vh; overflow: auto; text-align: right; }
 .mis-where li { display: flex; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid #efe8d8; }
 .mis-where small { margin-inline-start: auto; color: var(--muted); }
+
+.guide-link { display: block; text-align: center; color: var(--accent); font-weight: 700; text-decoration: none; }
